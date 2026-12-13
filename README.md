@@ -1,4 +1,4 @@
-# Booking Billiard — praktikum8
+# Booking Billiard
 
 Struktur:
 - `backend/`  FastAPI + Strawberry GraphQL + SQLAlchemy + SQLAdmin + Midtrans
