@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../services/auth_service.dart';
+import '../services/graphql_api.dart';
 
 class AkunTab extends StatefulWidget {
   const AkunTab({super.key});
@@ -9,16 +11,13 @@ class AkunTab extends StatefulWidget {
 }
 
 class _AkunTabState extends State<AkunTab> {
-  String _nama = AuthService.instance.currentUser?.displayName ?? 'Pengguna';
-  String _email = AuthService.instance.currentUser?.email ?? '-';
-  String _noWhatsApp = "081234567890";
-
   final _waController = TextEditingController();
+  bool _menyimpan = false;
 
   @override
   void initState() {
     super.initState();
-    _waController.text = _noWhatsApp;
+    _waController.text = AuthService.instance.user?.phone ?? '';
   }
 
   @override
@@ -27,16 +26,20 @@ class _AkunTabState extends State<AkunTab> {
     super.dispose();
   }
 
-  void _simpanProfil() {
-    setState(() {
-      _noWhatsApp = _waController.text;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Profil berhasil diperbarui!'),
-        backgroundColor: Colors.green,
-      ),
-    );
+  Future<void> _simpanProfil() async {
+    setState(() => _menyimpan = true);
+    try {
+      await AuthService.instance.updatePhone(_waController.text.trim());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profil berhasil diperbarui!'), backgroundColor: Colors.green),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message), backgroundColor: Colors.red));
+    } finally {
+      if (mounted) setState(() => _menyimpan = false);
+    }
   }
 
   Future<void> _logout() async {
@@ -47,7 +50,8 @@ class _AkunTabState extends State<AkunTab> {
 
   @override
   Widget build(BuildContext context) {
-    final photoUrl = AuthService.instance.currentUser?.photoUrl;
+    final user = AuthService.instance.user;
+    final photoUrl = user?.photoUrl;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Profil Pengguna')),
@@ -59,14 +63,12 @@ class _AkunTabState extends State<AkunTab> {
               radius: 50,
               backgroundColor: Colors.blueAccent,
               backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-              child: photoUrl == null
-                  ? const Icon(Icons.person, size: 50, color: Colors.white)
-                  : null,
+              child: photoUrl == null ? const Icon(Icons.person, size: 50, color: Colors.white) : null,
             ),
           ),
           const SizedBox(height: 32),
           TextFormField(
-            initialValue: _nama,
+            initialValue: user?.name ?? 'Pengguna',
             decoration: const InputDecoration(
               labelText: 'Nama Lengkap',
               border: OutlineInputBorder(),
@@ -76,7 +78,7 @@ class _AkunTabState extends State<AkunTab> {
           ),
           const SizedBox(height: 16),
           TextFormField(
-            initialValue: _email,
+            initialValue: user?.email ?? '-',
             decoration: const InputDecoration(
               labelText: 'Email Gmail',
               border: OutlineInputBorder(),
@@ -96,13 +98,13 @@ class _AkunTabState extends State<AkunTab> {
           ),
           const SizedBox(height: 32),
           ElevatedButton(
-            onPressed: _simpanProfil,
+            onPressed: _menyimpan ? null : _simpanProfil,
             style: ElevatedButton.styleFrom(
               minimumSize: const Size(double.infinity, 50),
               backgroundColor: Colors.blueAccent,
               foregroundColor: Colors.white,
             ),
-            child: const Text('Simpan Perubahan', style: TextStyle(fontSize: 16)),
+            child: Text(_menyimpan ? 'Menyimpan...' : 'Simpan Perubahan', style: const TextStyle(fontSize: 16)),
           ),
           const SizedBox(height: 16),
           OutlinedButton.icon(
@@ -113,7 +115,7 @@ class _AkunTabState extends State<AkunTab> {
               minimumSize: const Size(double.infinity, 50),
               side: const BorderSide(color: Colors.redAccent),
             ),
-          )
+          ),
         ],
       ),
     );

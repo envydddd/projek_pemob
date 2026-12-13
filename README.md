@@ -1,17 +1,11 @@
-# projek_pemmob
+# Booking Billiard — praktikum8
 
-A new Flutter project.
+Struktur:
+- `backend/`  FastAPI + Strawberry GraphQL + SQLAlchemy + SQLAdmin + Midtrans
+- `mobile/`   Proyek Flutter (salin isi folder `lib` dari kit ini ke `mobile/lib`)
+- `docker-compose.yml`, `.env.example`
 
-## Getting Started
-
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+Menjalankan (dari folder praktikum8):
+1. Salin `.env.example` menjadi `.env`, lalu isi nilainya.
+2. `docker compose up -d --build`
+3. Buka http://localhost:8000/graphql (GraphiQL) dan http://localhost:8000/admin (Admin Panel).

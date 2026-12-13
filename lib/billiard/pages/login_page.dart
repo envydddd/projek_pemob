@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../services/auth_service.dart';
+import '../services/graphql_api.dart';
 import 'guest_home_page.dart';
 
 class LoginPage extends StatefulWidget {
@@ -14,15 +16,23 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _loginGoogle() async {
     setState(() => _loading = true);
-    final user = await AuthService.instance.signIn();
+    String? pesanError;
+    bool berhasil = false;
+    try {
+      final user = await AuthService.instance.signIn();
+      berhasil = user != null;
+      if (!berhasil) pesanError = 'Login Google dibatalkan atau gagal';
+    } on ApiException catch (e) {
+      pesanError = e.message;
+    }
     if (!mounted) return;
     setState(() => _loading = false);
 
-    if (user != null) {
+    if (berhasil) {
       Navigator.pushReplacementNamed(context, '/home');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Login Google dibatalkan atau gagal')),
+        SnackBar(content: Text(pesanError ?? 'Login gagal'), backgroundColor: Colors.red),
       );
     }
   }
@@ -41,25 +51,15 @@ class _LoginPageState extends State<LoginPage> {
               Text(
                 'Selamat Datang di Billiard',
                 textAlign: TextAlign.center,
-                style: Theme.of(context)
-                    .textTheme
-                    .headlineSmall
-                    ?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Reservasi Meja Anda Kini Lebih Mudah',
-                textAlign: TextAlign.center,
-              ),
+              const Text('Reservasi Meja Anda Kini Lebih Mudah', textAlign: TextAlign.center),
               const SizedBox(height: 48),
               ElevatedButton.icon(
                 onPressed: _loading ? null : _loginGoogle,
                 icon: _loading
-                    ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.login),
                 label: Text(_loading ? 'Memproses...' : 'Sign In with Google'),
                 style: ElevatedButton.styleFrom(
@@ -70,16 +70,15 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 16),
               TextButton(
-                onPressed: () {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (context) => const GuestHomePage()),
-                  );
-                },
-                child: const Text(
-                  'Lanjutkan sebagai Tamu',
-                  style: TextStyle(color: Colors.grey),
-                ),
+                onPressed: _loading
+                    ? null
+                    : () {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(builder: (context) => const GuestHomePage()),
+                        );
+                      },
+                child: const Text('Lanjutkan sebagai Tamu', style: TextStyle(color: Colors.grey)),
               ),
             ],
           ),

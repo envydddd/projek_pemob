@@ -1,79 +1,109 @@
 import 'package:flutter/material.dart';
 
-class RiwayatTab extends StatelessWidget {
+import '../models/booking.dart';
+import '../services/booking_service.dart';
+import '../utils/format.dart';
+import 'pembayaran_page.dart';
+
+class RiwayatTab extends StatefulWidget {
   const RiwayatTab({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final List<Map<String, dynamic>> riwayatBooking = [
-      {
-        'id': 'BK-1001',
-        'meja': 'Meja 1',
-        'tanggal': '12 Juli 2026',
-        'jam': '10:00 - 11:00',
-        'status': 'Menunggu Pembayaran',
-        'warnaStatus': Colors.orange,
-      },
-      {
-        'id': 'BK-1002',
-        'meja': 'Meja 4',
-        'tanggal': '10 Juli 2026',
-        'jam': '14:00 - 16:00',
-        'status': 'LUNAS',
-        'warnaStatus': Colors.green,
-      },
-      {
-        'id': 'BK-1003',
-        'meja': 'Meja 2',
-        'tanggal': '05 Juli 2026',
-        'jam': '19:00 - 21:00',
-        'status': 'DIBATALKAN',
-        'warnaStatus': Colors.red,
-      },
-    ];
+  State<RiwayatTab> createState() => _RiwayatTabState();
+}
 
+class _RiwayatTabState extends State<RiwayatTab> {
+  late Future<List<Booking>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = BookingService.myBookings();
+  }
+
+  Future<void> _muatUlang() async {
+    final baru = BookingService.myBookings();
+    setState(() => _future = baru);
+    try {
+      await baru;
+    } catch (_) {
+      // error ditampilkan oleh FutureBuilder
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Riwayat Reservasi Saya'),
+        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: _muatUlang)],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: riwayatBooking.length,
-        itemBuilder: (context, index) {
-          final item = riwayatBooking[index];
-
-          return Card(
-            color: const Color(0xFF1E293B),
-            margin: const EdgeInsets.only(bottom: 16),
-            child: ListTile(
-              leading: const CircleAvatar(
-                backgroundColor: Colors.blueAccent,
-                child: Icon(
-                  Icons.receipt_long,
-                  color: Colors.white,
+      body: FutureBuilder<List<Booking>>(
+        future: _future,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${snapshot.error}', textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    ElevatedButton(onPressed: _muatUlang, child: const Text('Coba Lagi')),
+                  ],
                 ),
               ),
-              title: Text(
-                '${item['meja']} (${item['tanggal']})',
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              subtitle: Text(
-                'ID: ${item['id']}\nJam: ${item['jam']}',
-              ),
-              isThreeLine: true,
-              trailing: Chip(
-                label: Text(
-                  item['status'],
-                  style: const TextStyle(
-                    fontSize: 10,
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
+            );
+          }
+          final data = snapshot.data ?? [];
+          if (data.isEmpty) {
+            return const Center(child: Text('Belum ada reservasi.'));
+          }
+          return RefreshIndicator(
+            onRefresh: _muatUlang,
+            child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: data.length,
+              itemBuilder: (context, index) {
+                final item = data[index];
+                return Card(
+                  color: const Color(0xFF1E293B),
+                  margin: const EdgeInsets.only(bottom: 16),
+                  child: ListTile(
+                    onTap: () async {
+                      await Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (context) => PembayaranPage(booking: item)),
+                      );
+                      _muatUlang(); // status bisa berubah setelah membuka rincian
+                    },
+                    leading: const CircleAvatar(
+                      backgroundColor: Colors.blueAccent,
+                      child: Icon(Icons.receipt_long, color: Colors.white),
+                    ),
+                    title: Text(
+                      '${item.meja.nama} (${tanggalSingkat(item.startAt)})',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      'ID: ${item.code}\nJam: ${jamMenit(item.startAt)} - ${jamMenit(item.endAt)}',
+                    ),
+                    isThreeLine: true,
+                    trailing: Chip(
+                      label: Text(
+                        item.statusLabel,
+                        style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
+                      backgroundColor: warnaStatus(item.status),
+                    ),
                   ),
-                ),
-                backgroundColor: item['warnaStatus'],
-              ),
+                );
+              },
             ),
           );
         },

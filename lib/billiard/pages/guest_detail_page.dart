@@ -1,146 +1,97 @@
 import 'package:flutter/material.dart';
+
+import '../models/booking.dart';
 import '../models/meja.dart';
+import '../services/catalog_service.dart';
+import '../utils/format.dart';
+import '../widgets/date_bar.dart';
+import '../widgets/slot_tile.dart';
 
-class GuestDetailPage extends StatelessWidget {
+/// Tamu hanya melihat jadwal; tidak bisa memilih slot atau melakukan reservasi.
+class GuestDetailPage extends StatefulWidget {
   final Meja mejaData;
+  final String lantaiNama;
 
-  const GuestDetailPage({
-    super.key,
-    required this.mejaData,
-  });
+  const GuestDetailPage({super.key, required this.mejaData, required this.lantaiNama});
+
+  @override
+  State<GuestDetailPage> createState() => _GuestDetailPageState();
+}
+
+class _GuestDetailPageState extends State<GuestDetailPage> {
+  DateTime _tanggal = DateUtils.dateOnly(DateTime.now());
+  late Future<List<Slot>> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = CatalogService.fetchSlots(widget.mejaData.id, _tanggal);
+  }
+
+  void _ganti(DateTime d) {
+    setState(() {
+      _tanggal = d;
+      _future = CatalogService.fetchSlots(widget.mejaData.id, d);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    final jadwal = [
-      {
-        'jam': '10:00 - 11:00',
-        'status': 'BOOKED',
-        'tersedia': false,
-      },
-      {
-        'jam': '11:00 - 12:00',
-        'status': 'AVAILABLE',
-        'tersedia': true,
-      },
-      {
-        'jam': '13:00 - 14:00',
-        'status': 'AVAILABLE',
-        'tersedia': true,
-      },
-      {
-        'jam': '14:00 - 15:00',
-        'status': 'AVAILABLE',
-        'tersedia': true,
-      },
-    ];
-
+    final hariIni = DateUtils.dateOnly(DateTime.now());
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         elevation: 0,
-        title: Text(
-          'Reservasi ${mejaData.nama}',
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-          ),
-        ),
+        title: Text('Jadwal ${widget.mejaData.nama}', style: const TextStyle(color: Colors.white, fontSize: 16)),
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            color: Colors.white,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          onPressed: () => Navigator.pop(context),
         ),
       ),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Container(
-              width: 125,
-              height: 115,
-              color: mejaData.warna,
-              alignment: Alignment.center,
-              child: Text(
-                mejaData.nama.toLowerCase(),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                ),
-              ),
+        children: [
+          Container(
+            height: 90,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Colors.green, borderRadius: BorderRadius.circular(8)),
+            child: Text(
+              '${widget.lantaiNama} • ${widget.mejaData.nama}',
+              style: const TextStyle(color: Colors.white, fontSize: 20),
             ),
-            const SizedBox(height: 32),
-            ...jadwal.map(
-                  (item) {
-                final tersedia = item['tersedia'] as bool;
-                final status = item['status'] as String;
-                final jam = item['jam'] as String;
-
-                return Container(
-                  width: double.infinity,
-                  height: 42,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: tersedia
-                        ? const Color(0xFF6B5A5A)
-                        : Colors.redAccent,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                          ),
-                          child: Text(
-                            jam,
-                            style: TextStyle(
-                              color: Colors.white,
-                              decoration: tersedia
-                                  ? null
-                                  : TextDecoration.lineThrough,
-                            ),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        margin: const EdgeInsets.only(right: 6),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 3,
-                        ),
-                        color: tersedia
-                            ? Colors.lightGreen
-                            : Colors.red,
-                        child: Text(
-                          status,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'Login terlebih dahulu untuk melakukan reservasi.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: Text('${rupiah(widget.mejaData.hargaPerJam)} / jam', style: const TextStyle(color: Colors.white70)),
+          ),
+          const SizedBox(height: 16),
+          DateBar(
+            tanggal: _tanggal,
+            firstDate: hariIni,
+            lastDate: hariIni.add(const Duration(days: 30)),
+            onChanged: _ganti,
+          ),
+          const SizedBox(height: 12),
+          FutureBuilder<List<Slot>>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting) {
+                return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
+              }
+              if (snapshot.hasError) {
+                return Text('${snapshot.error}', textAlign: TextAlign.center, style: const TextStyle(color: Colors.white));
+              }
+              return Column(children: (snapshot.data ?? []).map((s) => SlotTile(slot: s)).toList());
+            },
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'Login terlebih dahulu untuk melakukan reservasi.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white70, fontSize: 12),
+          ),
+        ],
       ),
     );
   }

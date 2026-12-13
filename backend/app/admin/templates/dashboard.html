@@ -1,0 +1,30 @@
+{% extends "sqladmin/layout.html" %}
+{% block content %}
+<div class="col-12">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Dashboard Booking Billiard</h3></div>
+    <div class="card-body">
+      <div class="row row-cards">
+        {% for item in stats %}
+        <div class="col-sm-6 col-lg-3">
+          <div class="card card-sm"><div class="card-body">
+            <div class="text-muted">{{ item.label }}</div>
+            <div class="h1 mb-0">{{ item.value }}</div>
+          </div></div>
+        </div>
+        {% endfor %}
+      </div>
+      <h4 class="mt-4">Status Reservasi</h4>
+      <table class="table table-vcenter card-table">
+        <thead><tr><th>Status</th><th>Jumlah</th></tr></thead>
+        <tbody>{% for row in booking_status %}<tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>{% endfor %}</tbody>
+      </table>
+      <h4 class="mt-4">Status Pembayaran</h4>
+      <table class="table table-vcenter card-table">
+        <thead><tr><th>Status</th><th>Jumlah</th></tr></thead>
+        <tbody>{% for row in payment_status %}<tr><td>{{ row.label }}</td><td>{{ row.count }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

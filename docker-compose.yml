@@ -1,0 +1,44 @@
+# Dijalankan dari folder praktikum8:  docker compose up -d --build
+services:
+  mariadb:
+    image: mariadb:11
+    container_name: billiard_mariadb
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${DB_NAME}
+      MARIADB_USER: ${DB_USER}
+      MARIADB_PASSWORD: ${DB_PASSWORD}
+      TZ: Asia/Jakarta
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - mariadb_data:/var/lib/mysql          # data database TIDAK hilang saat container dibuat ulang
+    ports:
+      - "127.0.0.1:3307:3306"                # opsional: untuk melihat DB dari komputer (HeidiSQL/DBeaver)
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  backend:
+    build: ./backend
+    container_name: billiard_backend
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DB_HOST: mariadb                       # nama service Docker, BUKAN localhost
+      DB_PORT: "3306"
+      TZ: Asia/Jakarta
+    depends_on:
+      mariadb:
+        condition: service_healthy           # backend baru start setelah database benar-benar siap
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend:/app                       # kode terpasang langsung: ubah file -> server reload otomatis
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload"]
+
+volumes:
+  mariadb_data:
