@@ -22,8 +22,12 @@ class Settings(BaseSettings):
 
     # --- Keamanan ---
     jwt_secret: str = "ganti-di-env"
-    jwt_expire_minutes: int = 60 * 24 * 7
+    jwt_expire_minutes: int = 60 * 24 * 30   # 30 hari; diperpanjang otomatis setiap aplikasi dibuka
     session_secret: str = "ganti-di-env"
+
+    # --- Batas percobaan login password (anti tebak password) ---
+    login_max_attempts: int = 5
+    login_lock_minutes: int = 10
 
     # --- Admin pertama (dibuat otomatis saat backend start) ---
     admin_name: str = "Administrator"

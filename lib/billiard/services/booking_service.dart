@@ -1,6 +1,15 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/booking.dart';
 import '../utils/format.dart';
 import 'graphql_api.dart';
+
+/// Pemberitahuan bahwa data reservasi berubah (dibuat, dibatalkan, status pembayaran berubah).
+/// Tab Riwayat mendengarkan ini dan langsung memuat ulang daftar, tanpa perlu ditarik manual.
+class BookingEvents {
+  static final ValueNotifier<int> changed = ValueNotifier<int>(0);
+  static void notifyChanged() => changed.value++;
+}
 
 /// Operasi yang butuh login: buat/lihat/batalkan reservasi dan sinkronisasi status pembayaran.
 class BookingService {
@@ -34,6 +43,7 @@ class BookingService {
       },
       timeout: const Duration(seconds: 40), // membuat token Midtrans bisa lebih lama
     );
+    BookingEvents.notifyChanged();
     return Booking.fromJson(data['createBooking'] as Map<String, dynamic>);
   }
 
@@ -56,6 +66,7 @@ class BookingService {
       variables: {'id': id},
       timeout: const Duration(seconds: 40),
     );
+    BookingEvents.notifyChanged();
     return Booking.fromJson(data['cancelBooking'] as Map<String, dynamic>);
   }
 
@@ -66,6 +77,7 @@ class BookingService {
       variables: {'id': bookingId},
       timeout: const Duration(seconds: 40),
     );
+    BookingEvents.notifyChanged();
     return Booking.fromJson(data['syncPayment'] as Map<String, dynamic>);
   }
 }

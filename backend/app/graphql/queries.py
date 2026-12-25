@@ -46,7 +46,8 @@ class Query:
     @strawberry.field
     def payment_config(self) -> T.PaymentConfigType:
         # Client key Midtrans memang publik; Server Key TIDAK pernah dikirim ke client.
-        return T.PaymentConfigType(client_key=settings.midtrans_client_key,
+        client_key = (settings.midtrans_client_key or "").strip(" \"'\t\r\n")
+        return T.PaymentConfigType(client_key=client_key,
                                    is_production=settings.midtrans_is_production)
 
     # ----- butuh login -----

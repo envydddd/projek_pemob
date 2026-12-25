@@ -94,13 +94,22 @@ class UserAdmin(ModelView, model=User):
     name = "Pengguna"
     name_plural = "Pengguna"
     icon = "fa-solid fa-users"
-    column_list = [User.id, User.name, User.email, User.role, User.phone, User.is_active, User.created_at]
+    column_list = [User.id, User.name, User.email, User.role, User.google_sub, User.password_hash,
+                   User.phone, User.is_active, User.created_at]
+    # Menampilkan CARA LOGIN tanpa pernah menampilkan hash password / ID Google
+    column_formatters = {
+        User.google_sub: lambda m, a: "Google" if m.google_sub else "-",
+        User.password_hash: lambda m, a: "Ada" if m.password_hash else "-",
+    }
     column_searchable_list = [User.name, User.email]
     column_sortable_list = [User.id, User.name, User.email, User.role, User.created_at]
     column_default_sort = [(User.id, True)]
     form_columns = [User.name, User.email, User.phone, User.role, User.is_active, User.password_hash]
     column_labels = {User.name: "Nama", User.phone: "No. WhatsApp", User.role: "Role", User.is_active: "Aktif",
-                     User.password_hash: "Password (ketik teks biasa, otomatis di-hash)", User.created_at: "Dibuat"}
+                     User.google_sub: "Login via Google", User.password_hash: "Password",
+                     User.created_at: "Dibuat"}
+    # Label khusus untuk FORM (di daftar kolomnya cukup 'Password')
+    form_args = {"password_hash": {"label": "Password (ketik teks biasa, otomatis di-hash)"}}
     can_delete = False
 
     async def on_model_change(self, data: dict, model: User, is_created: bool, request: Request) -> None:
@@ -195,6 +204,7 @@ class DashboardView(BaseView):
             stats = [
                 {"label": "Lantai Aktif", "value": count(Floor, Floor.is_active.is_(True))},
                 {"label": "Meja Aktif", "value": count(BilliardTable, BilliardTable.is_active.is_(True))},
+                {"label": "Total Pengguna", "value": count(User)},
                 {"label": "Total Reservasi", "value": count(Booking)},
                 {"label": "Pendapatan Lunas (Rp)", "value": f"{revenue:,}".replace(",", ".")},
             ]

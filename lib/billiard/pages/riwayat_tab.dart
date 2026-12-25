@@ -19,6 +19,18 @@ class _RiwayatTabState extends State<RiwayatTab> {
   void initState() {
     super.initState();
     _future = BookingService.myBookings();
+    BookingEvents.changed.addListener(_onReservasiBerubah);
+  }
+
+  @override
+  void dispose() {
+    BookingEvents.changed.removeListener(_onReservasiBerubah);
+    super.dispose();
+  }
+
+  /// Dipanggil otomatis setiap ada reservasi baru/dibatalkan/berubah status pembayarannya.
+  void _onReservasiBerubah() {
+    if (mounted) _muatUlang();
   }
 
   Future<void> _muatUlang() async {
@@ -41,10 +53,11 @@ class _RiwayatTabState extends State<RiwayatTab> {
       body: FutureBuilder<List<Booking>>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
+          // Data lama tetap tampil saat memuat ulang, jadi layar tidak berkedip
+          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
+          if (snapshot.hasError && !snapshot.hasData) {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),

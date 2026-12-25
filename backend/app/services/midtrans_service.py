@@ -17,9 +17,10 @@ class MidtransError(Exception):
 
 
 def _auth_headers() -> dict:
-    if not settings.midtrans_server_key:
+    server_key = (settings.midtrans_server_key or "").strip(" \"'\t\r\n")
+    if not server_key:
         raise MidtransError("MIDTRANS_SERVER_KEY belum diisi di .env")
-    token = base64.b64encode(f"{settings.midtrans_server_key}:".encode()).decode()
+    token = base64.b64encode(f"{server_key}:".encode()).decode()
     return {"Authorization": f"Basic {token}", "Accept": "application/json", "Content-Type": "application/json"}
 
 
@@ -51,7 +52,7 @@ def create_snap_token(booking: Booking, user: User) -> str:
 
 
 def get_status(order_id: str) -> dict | None:
-    """Ambil status resmi transaksi dari Midtrans. None jika belum ada / gagal."""
+    """Ambil status resmi transaksi dari Midtrans. None jika belum ada / ditolak / gagal."""
     try:
         resp = httpx.get(f"{settings.midtrans_api_base}/v2/{order_id}/status",
                          headers=_auth_headers(), timeout=TIMEOUT)
@@ -59,8 +60,15 @@ def get_status(order_id: str) -> dict | None:
     except (httpx.HTTPError, ValueError, MidtransError) as exc:
         logger.warning("Gagal mengambil status Midtrans %s: %s", order_id, exc)
         return None
-    if str(data.get("status_code")) in ("404", "401", "403") or "transaction_status" not in data:
+    code = str(data.get("status_code"))
+    if resp.status_code in (401, 403) or code in ("401", "403"):
+        logger.error("Midtrans MENOLAK cek status %s (HTTP %s): %s -> Server Key perlu permission 'Core API = Read'.",
+                     order_id, resp.status_code, resp.text[:300])
         return None
+    if code == "404" or "transaction_status" not in data:
+        logger.info("Midtrans belum punya transaksi %s (status_code=%s).", order_id, code)
+        return None
+    logger.info("Status Midtrans %s: %s", order_id, data.get("transaction_status"))
     return data
 
 
@@ -80,7 +88,8 @@ def verify_signature(order_id: str, status_code: str, gross_amount: str, signatu
     Sejak 28 Okt 2026 kunci penandatangan adalah 'Signature Secret Key'. Untuk akun lama,
     nilainya sama dengan Server Key, jadi keduanya dicoba.
     """
-    candidates = [k for k in (settings.midtrans_signature_secret_key, settings.midtrans_server_key) if k]
+    raw_keys = (settings.midtrans_signature_secret_key, settings.midtrans_server_key)
+    candidates = [k.strip(" \"'\t\r\n") for k in raw_keys if k and k.strip(" \"'\t\r\n")]
     raw = f"{order_id}{status_code}{gross_amount}"
     for key in candidates:
         expected = hashlib.sha512((raw + key).encode()).hexdigest()

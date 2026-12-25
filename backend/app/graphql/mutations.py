@@ -32,8 +32,23 @@ class Mutation:
         return T.AuthPayload(token=auth_service.create_access_token(user), user=T.to_user(user))
 
     @strawberry.mutation
-    def login_with_password(self, info: Info, email: str, password: str) -> T.AuthPayload:
-        user = auth_service.login_with_password(info.context.db, email, password)
+    async def login_with_password(self, info: Info, email: str, password: str) -> T.AuthPayload:
+        ctx = info.context
+        user = await run_in_threadpool(auth_service.login_with_password, ctx.db, email, password)
+        return T.AuthPayload(token=auth_service.create_access_token(user), user=T.to_user(user))
+
+    @strawberry.mutation
+    async def register_with_password(self, info: Info, name: str, email: str, password: str) -> T.AuthPayload:
+        """Daftar akun pelanggan baru dengan email + password, sekaligus langsung login."""
+        ctx = info.context
+        user = await run_in_threadpool(auth_service.register_with_password, ctx.db, name, email, password)
+        return T.AuthPayload(token=auth_service.create_access_token(user), user=T.to_user(user))
+
+    @strawberry.mutation(permission_classes=[IsAuthenticated])
+    def refresh_session(self, info: Info) -> T.AuthPayload:
+        """Menerbitkan token baru (masa berlaku diperpanjang) untuk pengguna yang tokennya masih valid.
+        Dipanggil aplikasi setiap dibuka agar pengguna tidak logout otomatis."""
+        user = info.context.user
         return T.AuthPayload(token=auth_service.create_access_token(user), user=T.to_user(user))
 
     @strawberry.mutation(permission_classes=[IsAuthenticated])

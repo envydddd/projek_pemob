@@ -67,7 +67,25 @@ class _PembayaranPageState extends State<PembayaranPage> {
   /// aplikasi hanya meminta backend memeriksa status resmi ke Midtrans.
   void _onTransaksiSelesai(TransactionResult result) {
     debugPrint('Midtrans -> status: ${result.status}, message: ${result.message}');
-    _sinkronkan();
+    _sinkronkanDenganUlang();
+  }
+
+  /// Midtrans kadang butuh beberapa detik sebelum status "settlement" tersedia,
+  /// jadi pengecekan diulang sampai 4 kali (jeda 3 detik).
+  Future<void> _sinkronkanDenganUlang() async {
+    for (var i = 0; i < 4; i++) {
+      await _sinkronkan(tampilPesan: false);
+      if (!mounted || !_booking.menunggu) break;
+      await Future.delayed(const Duration(seconds: 3));
+    }
+    if (!mounted) return;
+    if (_booking.lunas) {
+      _snack('Pembayaran berhasil. Reservasi LUNAS.', warna: Colors.green);
+    } else if (_booking.menunggu) {
+      _snack('Pembayaran belum terverifikasi server. Tekan Cek Status Pembayaran sebentar lagi.');
+    } else {
+      _snack('Status: ${_booking.statusLabel}', warna: Colors.orange);
+    }
   }
 
   Future<void> _sinkronkan({bool tampilPesan = true}) async {
